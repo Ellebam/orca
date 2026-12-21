@@ -22,35 +22,40 @@ export function agyAccountView(
   limits?: ProviderRateLimits | null,
   accountUsage?: readonly AntigravityAccountUsage[],
   inactiveReads?: InactiveAntigravityRead[]
-): {
-  currentExpiredAt: number | undefined
-  launchesUse: string | null
-  launchAccount: AntigravityAccountSummary | undefined
-  readings: Map<string, ProviderRateLimits>
-  unreadStatus: ReturnType<typeof antigravityUnreadStatusResolver>
-} {
+) {
+  const isolated = Boolean(state?.profileAccounts || state?.readOnlySystemDefault)
   // agy normally renews expired tokens on the next run.
   const current = state?.currentAccount
   const currentExpiredAt =
+    !isolated &&
     current?.expiredAt !== undefined &&
     (current.cannotRefresh || state?.agyAdcAuth || state?.chatAgySignedOut)
       ? current.expiredAt
       : undefined
   // A running agy on another saved account wrote its login back; the next launch restores the selection.
   const launchesUse =
+    !isolated &&
     state?.restoresSelectionAtLaunch &&
     state.activeAccountId &&
     state.selectedAccountId !== state.activeAccountId &&
     state.accounts.some((account) => account.id === state.selectedAccountId)
       ? state.selectedAccountId
       : null
-  const launchId = launchesUse ?? state?.activeAccountId
+  const launchId = state?.profileAccounts
+    ? state.selectedAccountId
+    : (launchesUse ?? state?.activeAccountId)
   const launchAccount = state?.accounts.find((account) => account.id === launchId)
+  const needsReauthIds = new Set(
+    state?.profileAccounts
+      ? state.accounts.filter((account) => account.needsReauth).map((account) => account.id)
+      : []
+  )
   const readings = new Map<string, ProviderRateLimits>()
   if (!limits?.usageMetadata?.unverifiableOwner) {
     for (const { accountId, rateLimits } of accountUsage ?? []) {
       const source = rateLimits?.usageMetadata?.account?.id
       if (
+        !needsReauthIds.has(accountId) &&
         rateLimits &&
         !rateLimits.usageMetadata?.unverifiableOwner &&
         (!source || source === accountId)
@@ -59,14 +64,34 @@ export function agyAccountView(
       }
     }
     const liveId = limits?.usageMetadata?.account?.id
-    if (liveId && limits) {
+    if (liveId && limits && !needsReauthIds.has(liveId)) {
       readings.set(liveId, limits)
     }
   }
+  const systemActive = isolated && state?.selectedAccountId === null
+  const systemLimits =
+    systemActive &&
+    limits &&
+    !limits.usageMetadata?.unverifiableOwner &&
+    (limits.usageMetadata?.account?.id ?? null) === null
+      ? limits
+      : undefined
+  const systemDefaultEmail = systemActive
+    ? (state?.currentAccount?.email ??
+      (limits?.usageMetadata?.account?.id === null ? limits.usageMetadata.account.email : null))
+    : null
   const unreadStatus = antigravityUnreadStatusResolver(
     limits?.usageMetadata?.unverifiableOwner ? undefined : inactiveReads
   )
-  return { currentExpiredAt, launchesUse, launchAccount, readings, unreadStatus }
+  return {
+    currentExpiredAt,
+    launchesUse,
+    launchAccount,
+    systemLimits,
+    systemDefaultEmail,
+    readings,
+    unreadStatus
+  }
 }
 
 export function agyCurrentLabel(
@@ -83,6 +108,9 @@ export function agyCurrentLabel(
   if (state.agyAdcAuth) {
     return t('accounts.antigravity.adcTitle', 'gcloud credentials')
   }
+  if ((state.profileAccounts || state.readOnlySystemDefault) && state.selectedAccountId === null) {
+    return t('auto.components.settings.AccountsPane.f2a265f8c7', 'System default')
+  }
   if (!view.launchesUse && view.currentExpiredAt !== undefined) {
     return t('accounts.antigravity.expired', 'Expired')
   }
@@ -92,4 +120,54 @@ export function agyCurrentLabel(
         t('accounts.antigravity.saved', 'Saved Google account')
       )
     : (state.currentAccount?.email ?? undefined)
+}
+
+export function antigravitySectionDescription(
+  t: Translate,
+  opts: {
+    windowsHost: boolean
+    chats: boolean
+    profileMode: boolean
+    readOnlySystemDefault: boolean
+  }
+): string {
+  if (opts.readOnlySystemDefault) {
+    return t(
+      'accounts.antigravity.wslReadOnlyDescription',
+      'Uses the default Antigravity login in this WSL distro.'
+    )
+  }
+  if (opts.windowsHost && !opts.profileMode) {
+    return t(
+      'accounts.antigravity.descriptionWindows',
+      'Chats and agy share Google accounts. Switching changes the host’s default agy login. Chats can also use a Gemini API key or gcloud.'
+    )
+  }
+  return opts.chats
+    ? t(
+        'accounts.antigravity.description',
+        'Chats and agy share Google accounts. Chats can also use a Gemini API key or gcloud.'
+      )
+    : t(
+        'accounts.antigravity.terminalDescription',
+        "Uses agy's own saved accounts. Switching applies to new agy sessions."
+      )
+}
+
+export function agyHeaderLimits(
+  state: AntigravityAccountState | null,
+  view: ReturnType<typeof agyAccountView>,
+  expired: boolean
+): ProviderRateLimits | undefined {
+  if (state?.agyAdcAuth) {
+    return undefined
+  }
+  if (state?.profileAccounts || state?.readOnlySystemDefault) {
+    return state.selectedAccountId === null
+      ? view.systemLimits
+      : view.launchAccount && !view.launchAccount.needsReauth
+        ? view.readings.get(view.launchAccount.id)
+        : undefined
+  }
+  return view.launchAccount && !expired ? view.readings.get(view.launchAccount.id) : undefined
 }

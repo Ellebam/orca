@@ -53,7 +53,7 @@ export async function callAntigravityAccounts(
   target: AntigravityAccountTarget,
   /** `ReadCurrent` only where a List answered `currentAccount.unread`, so the host has it. */
   action: 'List' | 'ReadCurrent' | 'AddCurrent' | 'Select' | 'Remove',
-  accountId?: string,
+  accountId?: string | null,
   options?: CallAntigravityAccountsOptions
 ): Promise<AntigravityAccountState> {
   if (owner.kind === 'environment') {
@@ -145,7 +145,7 @@ export function reorderAntigravityAccounts(
 export async function selectAntigravityAccount(
   owner: RuntimeClientTarget,
   target: AntigravityAccountTarget,
-  accountId: string,
+  accountId: string | null,
   runningSessions: ClaudeAccountSwitchRunningSessions
 ): Promise<AntigravityAccountSelectResult> {
   if (owner.kind === 'environment') {
@@ -198,7 +198,9 @@ async function assertChatSignInHost(owner: RuntimeClientTarget): Promise<void> {
 export async function callAntigravityChatSignIn<TResult>(
   owner: RuntimeClientTarget,
   action: 'Start' | 'Cancel' | 'Complete',
-  params?: { flowId: string; callbackUrl?: string } | { intent: AntigravityChatSignInIntent }
+  params?:
+    | { flowId: string; callbackUrl?: string }
+    | { intent: AntigravityChatSignInIntent; accountId?: string }
 ): Promise<RuntimeRpcSuccess<TResult>> {
   await assertChatSignInHost(owner)
   return callRuntimeRpcResponse(owner, `accounts.antigravityChatSignIn${action}`, params, {

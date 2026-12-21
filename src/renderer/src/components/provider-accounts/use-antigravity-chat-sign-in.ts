@@ -94,7 +94,8 @@ const NOT_FOLLOWED: AntigravityChatSignInView = {
   auth: 'unknown',
   error: null,
   openFailed: false,
-  retryIntent: 'signIn'
+  retryIntent: 'signIn',
+  targetAccountId: null
 }
 
 export function useAntigravityChatSignIn(
@@ -176,6 +177,7 @@ export function useAntigravityChatSignInControls(props: {
     url: ownFlow && flow?.phase === 'waiting' ? (flow.url ?? null) : null,
     line,
     verification,
+    targetAccountId: view.targetAccountId ?? null,
     requestError: error,
     alert:
       error ??
@@ -208,6 +210,10 @@ export function useAntigravityChatSignInControls(props: {
     addAccount: () => {
       onStart?.()
       act(() => startAntigravityChatSignIn(owner, 'changeAccount'))
+    },
+    reauthenticate: (accountId: string) => {
+      onStart?.()
+      act(() => startAntigravityChatSignIn(owner, 'signIn', { accountId }))
     },
     cancel: () => act(() => cancelAntigravityChatSignIn(owner)),
     dismissError: () => clearAntigravityChatSignInError(owner),

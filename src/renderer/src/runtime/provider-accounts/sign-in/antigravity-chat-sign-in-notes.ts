@@ -8,6 +8,7 @@ export type SignInHostStatus = AntigravityChatSignInStatus & { runtimeId?: strin
 
 export type SignInAttempt = {
   intent: AntigravityChatSignInIntent
+  accountId?: string | null
   hadBaseline: boolean
   previousFlow: string | null | undefined
   previousRuntime: string | undefined
@@ -23,6 +24,7 @@ export type SignInNotes = {
   errorFlow?: string | null
   /** The intent of a rejected Start, preserved for retry until a new attempt or host flow replaces it. */
   failedIntent?: AntigravityChatSignInIntent | null
+  targetAccountId?: string | null
   openFailed: boolean
   /** An ended flow that described agy's previous login, hidden until another flow replaces it. */
   dismissedFlow?: string | null
@@ -34,6 +36,7 @@ export const NO_SIGN_IN_NOTES: SignInNotes = {
   errorSource: null,
   errorFlow: null,
   failedIntent: null,
+  targetAccountId: null,
   openFailed: false,
   attempt: null,
   dismissedFlow: null
@@ -69,7 +72,8 @@ export function startRejectionNotesPatch(
   notes: SignInNotes,
   currentObserved: SignInHostStatus | null,
   intent: AntigravityChatSignInIntent,
-  error: string
+  error: string,
+  accountId?: string | null
 ): Partial<SignInNotes> | null {
   const superseded = notes.attempt === null
   const currentFlow = currentObserved?.flow ?? null
@@ -86,6 +90,7 @@ export function startRejectionNotesPatch(
       superseded || preservesVisibleChangeAccount(intent, currentFlow, notes.dismissedFlow)
         ? null
         : intent,
+    targetAccountId: superseded ? null : (accountId ?? null),
     error,
     errorSource: 'start',
     errorFlow: currentObserved ? startErrorFlowKey(currentFlow) : undefined
@@ -148,6 +153,7 @@ export function reconcileSignInNotes(
       next.errorSource = null
       next.errorFlow = null
       next.failedIntent = null
+      next.targetAccountId = null
       changed = true
     }
   } else if (notes.errorSource === 'start' && notes.errorFlow === undefined) {
@@ -158,6 +164,7 @@ export function reconcileSignInNotes(
       next.errorSource = null
       next.errorFlow = null
       next.failedIntent = null
+      next.targetAccountId = null
       changed = true
     } else {
       next.errorFlow = startErrorFlowKey(effectiveState.flow)

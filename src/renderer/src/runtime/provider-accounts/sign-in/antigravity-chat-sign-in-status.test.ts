@@ -462,3 +462,21 @@ it('handles cold-start Start rejections across owned running flows and historica
   expect(readAntigravityChatSignIn(cold.host).error).toBe('socket closed on second start')
   cold.release()
 })
+
+it('forwards accountId on targeted reauthentication and preserves targetAccountId on rejection', async () => {
+  const { host, emit, release } = observeHost('reauth-target-host')
+  emit(1, null, 'signedOut')
+  callMock.mockRejectedValueOnce(new Error('Update agy to 1.5.16+ to sign in (found 1.5.14).'))
+
+  await startAntigravityChatSignIn(host, 'signIn', { accountId: 'acc-1' })
+
+  expect(callMock).toHaveBeenLastCalledWith(host, 'Start', {
+    intent: 'signIn',
+    accountId: 'acc-1'
+  })
+  expect(readAntigravityChatSignIn(host)).toMatchObject({
+    error: 'Update agy to 1.5.16+ to sign in (found 1.5.14).',
+    targetAccountId: 'acc-1'
+  })
+  release()
+})

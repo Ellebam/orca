@@ -285,6 +285,7 @@ export function profileAccountState(state: ProfileAccounts): AntigravityAccountS
     accounts: state.accounts.map(({ grant: _g, retiring: _r, ...row }) => row),
     selectedAccountId: state.selectedAccountId,
     activeAccountId: a?.id ?? null,
+    profileAccounts: true,
     currentAccount: a && {
       email: a.email,
       subject: a.subject,
