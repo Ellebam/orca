@@ -124,7 +124,9 @@ export const InboxParams = lazyZodSchema(() =>
     // Only worker questions no one has answered yet, even ones check already returned.
     pendingQuestions: OptionalBoolean,
     id: OptionalString,
-    from: OptionalString
+    from: OptionalString,
+    // With `id`: also return the message itself.
+    full: OptionalBoolean
   })
 )
 

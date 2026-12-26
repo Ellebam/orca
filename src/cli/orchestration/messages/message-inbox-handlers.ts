@@ -71,14 +71,30 @@ export const ORCHESTRATION_INBOX_HANDLERS: Record<string, CommandHandler> = {
         throw new RuntimeClientError('invalid_argument', '--id looks up one message; use it alone.')
       }
       const from = await resolveOrchestrationTerminalHandle(flags, cwd, client, 'from')
-      const progress = await client.call<{ seen?: unknown }>('orchestration.inbox', { id, from })
-      if (!progress.result.seen) {
+      const progress = await client.call<{ seen?: unknown; message?: MessageSummary }>(
+        'orchestration.inbox',
+        { id, from, ...(full ? { full } : {}) }
+      )
+      if (!progress.result.seen || (full && !progress.result.message)) {
         throw new RuntimeClientError(
           'incompatible_runtime',
           'This server cannot look up one message. Update Orca on it.'
         )
       }
-      printOrchestrationReceipt(progress, { flags, json }, formatAgentFieldsText)
+      if (!full) {
+        printOrchestrationReceipt(progress, { flags, json }, formatAgentFieldsText)
+        return
+      }
+      printResult(progress, json, ({ message, ...states }) =>
+        [
+          formatAgentFieldsText(states),
+          `${message!.id}${formatMessageReadOnlyTag(message!)} ${message!.from_handle} -> ${message!.to_handle ?? '?'}: "${message!.subject}"`,
+          message!.body,
+          message!.payload ? `[payload] ${message!.payload}` : undefined
+        ]
+          .filter(Boolean)
+          .join('\n')
+      )
       return
     }
     const run = getPresentStringFlag(flags, 'run')
