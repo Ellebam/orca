@@ -5108,6 +5108,7 @@ const ORCHESTRATION_MARKDOWN = [
   "  questions no one has answered.",
   "- Did your mail arrive? `ORCA orchestration inbox --id <msg_id>` shows seen,",
   "  working and done without waking the recipient; do not send mail to ask.",
+  "  Add `--full` to read that one message, when you sent or received it.",
   "",
   "Finished workers close on their own unless `worker-list` gives one a `next`; follow",
   "it. Kept-open workers, including new-workspace ones, stay open for the user.",

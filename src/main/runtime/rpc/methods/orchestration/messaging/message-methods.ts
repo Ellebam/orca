@@ -36,7 +36,10 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
     },
     handler: async (params, ctx) => {
       if (params.id) {
-        return await readMessageProgress(params.id, params.from, ctx)
+        // Throws for anyone but the sender or recipient, so the message below stays theirs.
+        const progress = await readMessageProgress(params.id, params.from, ctx)
+        const db = ctx.runtime.getOrchestrationDb()
+        return params.full ? { ...progress, message: db.inbox.getMessageById(params.id) } : progress
       }
       const { runtime, signal } = ctx
       const db = runtime.getOrchestrationDb()
